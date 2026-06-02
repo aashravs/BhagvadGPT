@@ -1,238 +1,218 @@
-#  BhagvadGPT 
+# BhagvadGPT
 
-BhagvadGPT is an AI-powered spiritual companion that provides wisdom and guidance based on the teachings of the Bhagavad Gita. Built with modern RAG (Retrieval-Augmented Generation) technology, it retrieves relevant verses from the sacred text and provides personalized spiritual guidance.
+BhagvadGPT is a Retrieval-Augmented Generation (RAG) system that provides contextual spiritual guidance based on the Bhagavad Gita. It retrieves semantically relevant verses from a vector database of all 700 verses, generates grounded responses using a large language model, and verifies each response against the source material using an automated hallucination detection pipeline.
 
-![BhagvadGPT Interface](https://img.shields.io/badge/Status-Active-success)
-![License](https://img.shields.io/badge/License-MIT-blue)
-![Python](https://img.shields.io/badge/Python-3.10+-blue)
-![Node](https://img.shields.io/badge/Node-20+-green)
+## Table of Contents
 
-##  Features
+- [Architecture](#architecture)
+- [Knowledge Base](#knowledge-base)
+- [Hallucination Detection](#hallucination-detection)
+- [Technology Stack](#technology-stack)
+- [Project Structure](#project-structure)
+- [Setup and Installation](#setup-and-installation)
+- [Configuration](#configuration)
+- [API Reference](#api-reference)
+- [Deployment](#deployment)
+- [License](#license)
 
-- **RAG-Powered Responses**: Retrieves relevant verses from the Bhagavad Gita using ChromaDB vector database
--  **AI-Driven Guidance**: Uses Groq's Llama 3.3 70B model for intelligent, contextual responses
--  **Custom UI**: Beautiful saffron-themed interface with "Radhe Radhe" greeting
--  **Google OAuth**: Secure authentication with Google Sign-In
--  **Modern Chat Interface**: Built on LibreChat for a seamless user experience
-- **Docker Support**: Easy deployment with Docker Compose
--  **Complete Gita Database**: All 700+ verses with Sanskrit, translations, and meanings
+## Architecture
 
-##  Architecture
+The system consists of two independent services connected via HTTP, orchestrated by Docker Compose alongside supporting infrastructure.
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                    BhagvadGPT Frontend                      │
-│              (LibreChat - React + TypeScript)               │
-│                                                             │
-│  • Custom Branding & Styling                               │
-│  • Google OAuth Integration                                │
-│  • Chat Interface                                          │
-└──────────────────────┬──────────────────────────────────────┘
-                       │
-                       │ HTTP/REST API
-                       │
-┌──────────────────────▼──────────────────────────────────────┐
-│                 BhagvadGPT Backend                          │
-│                  (FastAPI + Python)                         │
-│                                                             │
-│  ┌─────────────┐    ┌──────────────┐    ┌──────────────┐  │
-│  │  ChromaDB   │───▶│  RAG Engine  │───▶│  Groq LLM    │  │
-│  │  (Vectors)  │    │              │    │  (Llama 3.3) │  │
-│  └─────────────┘    └──────────────┘    └──────────────┘  │
-└─────────────────────────────────────────────────────────────┘
+User (Browser)
+     |
+     v
+LibreChat Frontend (Node.js, port 3080)
+     |
+     |--- MongoDB (port 27017, authenticated)      [user accounts, chat history, sessions]
+     |--- MeiliSearch (port 7700)                   [full-text search over conversations]
+     |--- RAG API --> pgvector (PostgreSQL)          [LibreChat's built-in RAG feature]
+     |
+     v  HTTP (OpenAI-compatible API)
+BhagvadGPT Backend (FastAPI, port 8000)
+     |
+     |--- ChromaDB (embedded, local)                [700 verse embeddings, 384-dim vectors]
+     |--- Groq API (external, cloud)                [Llama 3.3 70B inference]
+     |--- Verification Module (embedded)            [cosine similarity grounding check]
 ```
 
-##  Quick Start
+All services communicate over a private Docker network. Only ports 3080 (frontend) and 8000 (backend API) are exposed to the host.
 
-### Prerequisites
+## Knowledge Base
 
-- **Docker & Docker Compose** (recommended)
-- OR:
-  - Python 3.10+
-  - Node.js 20+
-  - MongoDB
+- **Source**: All 700 verses across 18 chapters of the Bhagavad Gita
+- **Data file**: `bhagvadgpt-backend/all_verses.json` (~1.5 MB)
+- **Per-verse fields**: Sanskrit shloka, English translation, custom purport, modern thematic tags, chapter/verse reference
+- **Searchable document**: Each verse is stored as a composite of `Themes + Purport + Translation` (English only), averaging 200-400 words per entry
+- **Total embedded corpus**: approximately 210,000 words across 700 documents
+- **Embedding model**: `all-MiniLM-L6-v2` (384-dimensional vectors, ~80 MB)
+- **Vector database**: ChromaDB with persistent local storage
+- **Retrieval**: Top-3 semantically similar verses per query using cosine similarity
 
-### 1. Clone the Repository
+Sanskrit text is stored as metadata and returned in responses but is excluded from the embedding and search process to avoid confusing the English-trained embedding model.
 
-```bash
-git clone https://github.com/himanshupdev123/BhagavadGPT.git
-cd BhagavadGPT
-```
+## Hallucination Detection
 
-### 2. Set Up Backend
+Every response passes through a verification module before being returned to the user. The system operates at the chunk level, not sentence level.
 
-```bash
-cd bhagvadgpt-backend
+**Pipeline**:
 
-# Create virtual environment
-python -m venv venv
+1. The LLM response is split into typed chunks: `verse`, `translation`, `explanation`, and `other` (boilerplate)
+2. Each scoreable chunk is embedded using the same `all-MiniLM-L6-v2` model
+3. Cosine similarity is computed against two reference embeddings derived from the retrieved source documents:
+   - Primary: extracted Translation and Purport sections
+   - Secondary: full raw document text
+4. The higher similarity score is taken for each chunk
 
-# Activate virtual environment
-# On Windows:
-venv\Scripts\activate
-# On Mac/Linux:
-source venv/bin/activate
+**Classification thresholds**:
 
-# Install dependencies
-pip install -r requirements.txt
+| Cosine Similarity | Label |
+|---|---|
+| >= 0.50 | Grounded |
+| 0.35 - 0.49 | Weakly Grounded |
+| < 0.35 | Possibly Hallucinated |
 
-# Copy environment file
-cp .env.example .env
+**Aggregation**: Chunk scores are weighted by type (explanation: 2.0x, verse: 1.5x, translation: 1.0x). The final status is determined by the proportion of grounded chunks across the response.
 
-# Edit .env and add your Groq API key
-# Get it from: https://console.groq.com/keys
-```
+**Limitations**: No formal benchmark dataset exists for this domain. The system reliably catches fabricated verses and incorrect translations but may produce borderline scores for valid explanations that paraphrase the source material. It functions as a confidence signal, not a hard filter.
 
-**Build the vector database:**
+## Technology Stack
 
-```bash
-python build_db.py
-```
+| Component | Technology | Purpose |
+|---|---|---|
+| Frontend | LibreChat (Node.js, React, TypeScript) | Chat interface, user authentication, session management |
+| Backend API | FastAPI (Python 3.11) | Verse retrieval, prompt construction, LLM interaction |
+| Vector Database | ChromaDB | Semantic search over Gita verse embeddings |
+| LLM Provider | Groq (Llama 3.3 70B Versatile) | Response generation |
+| Embedding Model | all-MiniLM-L6-v2 (sentence-transformers) | Embedding generation for search and verification |
+| Application Database | MongoDB 8.0 | User accounts, chat history, session storage |
+| Search Engine | MeiliSearch | Full-text search over past conversations |
+| Vector Store (LibreChat) | pgvector (PostgreSQL) | LibreChat's built-in RAG feature |
+| Containerization | Docker, Docker Compose | Service orchestration and deployment |
 
-This will create the ChromaDB vector database with all Bhagavad Gita verses.
-
-**Start the backend server:**
-
-```bash
-uvicorn main:app --host 0.0.0.0 --port 8000
-```
-
-Backend will be running at `http://localhost:8000`
-
-### 3. Set Up Frontend
-
-```bash
-cd ../BhagvadGPT-frontend
-
-# Copy environment file
-cp .env.example .env
-
-# Edit .env and configure:
-# - Google OAuth credentials (from Google Cloud Console)
-# - Generate JWT secrets (use: https://www.librechat.ai/toolkit/creds_generator)
-# - Other configuration as needed
-```
-
-### 4. Run with Docker (Recommended)
-
-```bash
-# Make sure backend is running separately (see step 2)
-
-# Start frontend services
-docker-compose up -d
-```
-
-The application will be available at `http://localhost:3080`
-
-##  Getting API Keys
-
-### Groq API Key (Required)
-
-1. Go to [Groq Console](https://console.groq.com/keys)
-2. Sign up or log in
-3. Create a new API key
-4. Add it to `bhagvadgpt-backend/.env`
-
-### Google OAuth (Required for Login)
-
-1. Go to [Google Cloud Console](https://console.cloud.google.com/)
-2. Create a new project or select existing
-3. Enable Google+ API
-4. Go to Credentials → Create Credentials → OAuth 2.0 Client ID
-5. Add authorized redirect URI: `http://localhost:3080/oauth/google/callback`
-6. Copy Client ID and Client Secret to `BhagvadGPT-frontend/.env`
-
-##  Project Structure
+## Project Structure
 
 ```
 BhagavadGPT/
-├── bhagvadgpt-backend/          # FastAPI backend
-│   ├── main.py                  # API endpoints
-│   ├── build_db.py              # Vector DB builder
-│   ├── all_verses.json          # Gita verses data
-│   ├── requirements.txt         # Python dependencies
-│   └── gita_knowledge_base/     # ChromaDB storage (generated)
-│
-├── BhagvadGPT-frontend/         # LibreChat frontend
-│   ├── client/                  # React frontend
-│   ├── api/                     # Backend API
-│   ├── packages/                # Shared packages
-│   ├── librechat.yaml           # BhagvadGPT configuration
-│   ├── docker-compose.yml       # Docker setup
-│   └── .env                     # Environment variables
-│
-└── README.md
+|
+|-- bhagvadgpt-backend/              # FastAPI backend service
+|   |-- main.py                      # API endpoints, GroqKeyRotator, prompt template
+|   |-- build_db.py                  # Builds ChromaDB vector database from all_verses.json
+|   |-- all_verses.json              # 700 Gita verses (shloka, translation, purport, themes)
+|   |-- verification/
+|   |   |-- verifier.py              # Chunk-level hallucination detection module
+|   |-- requirements.txt             # Python dependencies (pinned versions)
+|   |-- Dockerfile                   # Multi-stage build: installs deps, builds vector DB, runs API
+|   |-- .dockerignore
+|   |-- .env.example                 # Template for API keys
+|
+|-- BhagvadGPT-frontend/             # LibreChat-based frontend
+|   |-- docker-compose.yml           # Orchestrates all 6 services
+|   |-- librechat_config.yaml        # LibreChat configuration (endpoints, model settings)
+|   |-- custom-theme.css             # Saffron-themed UI customization
+|   |-- mongo-init.js                # MongoDB user initialization script
+|   |-- .env.example                 # Template for frontend environment variables
+|   |-- client/                      # React frontend source
+|   |-- api/                         # LibreChat backend source
+|   |-- packages/                    # Shared packages
+|
+|-- .gitignore
+|-- LICENSE
+|-- README.md
 ```
 
-##  Customization
+## Setup and Installation
 
-The interface is customized with:
-- **Saffron theme** (#FFF4E6 background, #FF9933 accents)
-- **"Radhe Radhe" greeting** instead of time-based greetings
-- **BhagvadGPT branding** throughout the interface
-- **Locked to BhagvadGPT model** - users can't switch models
+### Prerequisites
 
-Configuration is in `BhagvadGPT-frontend/librechat.yaml`
+- Docker and Docker Compose
+- A Groq API key (free tier available at https://console.groq.com/keys)
 
-##  Docker Deployment
+### Installation
 
-### Development
+1. Clone the repository:
 
 ```bash
-docker-compose up
+git clone https://github.com/aashravs/BhagvadGPT.git
+cd BhagvadGPT
 ```
 
-### Production
+2. Configure the backend environment:
 
 ```bash
-docker-compose -f docker-compose.yml up -d
+cp bhagvadgpt-backend/.env.example bhagvadgpt-backend/.env
 ```
 
-##  Deployment Options
+Edit `bhagvadgpt-backend/.env` and add your Groq API key(s):
 
-### Recommended Platforms:
+```
+GROQ_API_KEY_1=gsk_your_first_key_here
+GROQ_API_KEY_2=gsk_your_second_key_here
+GROQ_API_KEY_3=gsk_your_third_key_here
+```
 
-1. **Railway.app** - Easiest, one-click deploy
-2. **Render.com** - Free tier available
-3. **DigitalOcean** - Reliable, good pricing
-4. **AWS/GCP/Azure** - For production scale
+The backend supports up to 9 keys and rotates between them automatically to maximize rate limits. A single key is sufficient to get started.
 
-See [DEPLOYMENT.md](DEPLOYMENT.md) for detailed deployment guides.
-
-## 🛠️ Development
-
-### Backend Development
+3. Configure the frontend environment:
 
 ```bash
-cd bhagvadgpt-backend
-source venv/bin/activate  # or venv\Scripts\activate on Windows
-uvicorn main:app --reload --host 0.0.0.0 --port 8000
+cp BhagvadGPT-frontend/.env.example BhagvadGPT-frontend/.env
 ```
 
-### Frontend Development
+Edit `BhagvadGPT-frontend/.env` and set:
+- `JWT_SECRET` and `JWT_REFRESH_SECRET` (generate at https://www.librechat.ai/toolkit/creds_generator)
+- `CREDS_KEY` and `CREDS_IV` (same generator)
+- `MONGO_INITDB_ROOT_PASSWORD` (choose a strong password)
+- `GROQ_API_KEY_1`, `GROQ_API_KEY_2`, `GROQ_API_KEY_3` (same keys as backend)
+
+4. Start all services:
 
 ```bash
 cd BhagvadGPT-frontend
-npm install
-npm run frontend:dev
+docker compose up -d --build
 ```
 
-##  API Documentation
+The first build takes 5-10 minutes as it downloads dependencies and builds the verse embedding database inside the container. Subsequent starts take seconds.
 
-Once the backend is running, visit:
-- Swagger UI: `http://localhost:8000/docs`
-- ReDoc: `http://localhost:8000/redoc`
+5. Access the application at `http://localhost:3080`. Create an account and begin asking questions.
 
-### Main Endpoint
+## Configuration
 
-**POST** `/v1/chat/completions`
+### API Key Rotation
+
+The backend implements round-robin key rotation across multiple Groq API keys. When a rate limit is hit on one key, the system automatically retries with the next available key. Environment variables follow the pattern `GROQ_API_KEY_1`, `GROQ_API_KEY_2`, etc.
+
+### MongoDB Authentication
+
+MongoDB runs with authentication enabled. The root credentials are set via `MONGO_INITDB_ROOT_USERNAME` and `MONGO_INITDB_ROOT_PASSWORD` in the frontend `.env` file. The connection string uses `authSource=admin`.
+
+### Safety Filters
+
+The prompt template includes built-in safety filters for:
+- Suicide and self-harm queries (responds with crisis helpline numbers)
+- Violence and illegal activity queries (declines with a message about peace)
+- Out-of-domain queries (redirects to Gita-relevant topics)
+- Non-questions such as greetings (prompts the user to ask a question)
+
+Human emotions, workplace stress, relationship conflicts, and ethical dilemmas in modern contexts are treated as valid spiritual inquiries and are answered with relevant verses.
+
+## API Reference
+
+The backend exposes an OpenAI-compatible API.
+
+### POST /v1/chat/completions
+
+Accepts a chat completion request and returns a response grounded in Gita verses.
+
+**Request**:
 
 ```json
 {
   "messages": [
     {
       "role": "user",
-      "content": "How to handle fear of failure?"
+      "content": "How do I deal with anxiety about the future?"
     }
   ],
   "model": "bhagvadgpt",
@@ -240,35 +220,33 @@ Once the backend is running, visit:
 }
 ```
 
-##  Contributing
+**Response**: Standard OpenAI chat completion format. The response body includes the relevant Sanskrit verses, English translations, and a personalized explanation connecting the teaching to the user's question. A groundedness score is appended at the end.
 
-Contributions are welcome! Please feel free to submit a Pull Request.
+Streaming is supported by setting `"stream": true`.
 
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
+### GET /v1/models
+
+Returns the list of available models. Currently returns a single model: `bhagvadgpt`.
+
+## Deployment
+
+The application is containerized and can be deployed on any platform that supports Docker Compose:
+
+- **Oracle Cloud Free Tier**: 4 ARM cores, 24 GB RAM (recommended for zero-cost hosting)
+- **DigitalOcean**: $12/month droplet with 4 GB RAM
+- **Railway**: Usage-based pricing, approximately $15-25/month
+- **Any VPS**: Ubuntu 22.04+ with Docker installed
+
+For production deployments, configure a reverse proxy (Nginx or Caddy) with HTTPS and point your domain's DNS records to the server's IP address.
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
 
-##  Acknowledgments
+## Acknowledgments
 
-- **Bhagavad Gita** - The sacred text that powers this application
-- **LibreChat** - For the amazing chat interface framework
-- **Groq** - For providing fast LLM inference
-- **ChromaDB** - For vector database capabilities
-- **LangChain** - For RAG implementation tools
-
-## 📧 Contact
-
-Himanshu P Dev - [@himanshupdev123](https://github.com/himanshupdev123)
-
-Project Link: [https://github.com/himanshupdev123/BhagavadGPT](https://github.com/himanshupdev123)
-
----
-
-**Radhe Radhe! 🙏**
-
+- The Bhagavad Gita, the source text that powers this application
+- [LibreChat](https://github.com/danny-avila/LibreChat) for the chat interface framework
+- [Groq](https://groq.com/) for high-speed LLM inference
+- [ChromaDB](https://www.trychroma.com/) for the vector database
+- [sentence-transformers](https://www.sbert.net/) for embedding models
