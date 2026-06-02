@@ -439,6 +439,20 @@ export default function useEventHandlers({
       } = submission;
 
       try {
+        const confidenceScore = data.confidence_score;
+        const groundingStatus = data.grounding_status;
+        const groundedResponseMessage =
+          responseMessage && (confidenceScore != null || groundingStatus != null)
+            ? {
+                ...responseMessage,
+                metadata: {
+                  ...(responseMessage.metadata ?? {}),
+                  ...(confidenceScore != null ? { confidence_score: confidenceScore } : {}),
+                  ...(groundingStatus != null ? { grounding_status: groundingStatus } : {}),
+                },
+              }
+            : responseMessage;
+
         // Handle early abort - aborted during tool loading before any messages saved
         // Don't update conversation state, just reset UI and stay on new chat
         if ((data as Record<string, unknown>).earlyAbort) {
@@ -521,10 +535,10 @@ export default function useEventHandlers({
         let finalMessages: TMessage[] = [];
         if (runMessages) {
           finalMessages = [...runMessages];
-        } else if (isRegenerate && responseMessage) {
-          finalMessages = [...messages, responseMessage];
-        } else if (requestMessage != null && responseMessage != null) {
-          finalMessages = [...messages, requestMessage, responseMessage];
+        } else if (isRegenerate && groundedResponseMessage) {
+          finalMessages = [...messages, groundedResponseMessage];
+        } else if (requestMessage != null && groundedResponseMessage != null) {
+          finalMessages = [...messages, requestMessage, groundedResponseMessage];
         }
 
         /* Preserve files from current messages when server response lacks them */

@@ -18,6 +18,10 @@ build/
 
 # ChromaDB
 bhagvadgpt-backend/gita_knowledge_base/
+gita_knowledge_base/
+
+# MongoDB data
+BhagvadGPT-frontend/data-node/
 
 # Node
 node_modules/

@@ -1,43 +1,97 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import chromadb
 import os
 from dotenv import load_dotenv
-from langchain_groq import ChatGroq
-from langchain_core.prompts import PromptTemplate
-from typing import List, Dict, Any
-import json
-from fastapi.responses import StreamingResponse
-from groq import RateLimitError, InternalServerError
 
-load_dotenv() # This loads the hidden key from the .env file safely
+load_dotenv()
+
+from groq import Groq
+from langchain_core.prompts import PromptTemplate
+from typing import List, Optional
+import time
+import json
+from fastapi.responses import StreamingResponse, JSONResponse
+from groq import RateLimitError, InternalServerError
+from verification.verifier import compute_grounding_score
 
 app = FastAPI(title="BhagvadGPT API")
+
+@app.middleware("http")
+async def log_response(request, call_next):
+    response = await call_next(request)
+    print("📡 RESPONSE STATUS:", response.status_code)
+    return response
 
 # Add CORS middleware to allow frontend requests
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Allows all origins
+    allow_origins=["*"],
     allow_credentials=True,
-    allow_methods=["*"],  # Allows all methods
-    allow_headers=["*"],  # Allows all headers
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 print("Initializing BhagvadGPT Backend...")
 
 # 1. Connect to our pure ChromaDB
 try:
-    client = chromadb.PersistentClient(path="./gita_knowledge_base")
-    collection = client.get_collection(name="bhagavad_gita")
+    chroma_client = chromadb.PersistentClient(path="./gita_knowledge_base")
+    collection = chroma_client.get_collection(name="bhagavad_gita")
+    print("Collection name:", collection.name)
+    print("Collection count:", collection.count())
+    if collection.count() == 0:
+        raise ValueError("Database is empty — embeddings not loaded correctly")
     print("✅ Connected to local Chroma vector database.")
 except Exception as e:
     print(f"❌ Database Error: Ensure you ran build_db.py first! Error: {e}")
 
-# 2. Initialize the LLM (Temperature 0.1 for precision)
-llm = ChatGroq(model="llama-3.3-70b-versatile", temperature=0.1)
+# 2. Initialize the LLM with key rotation for multiple Groq API keys
+class GroqKeyRotator:
+    """Rotates between multiple Groq API keys to maximize rate limits."""
 
-# 3. The Ultimate BhagvadGPT Production Prompt
+    def __init__(self):
+        self.keys = []
+        # Load numbered keys: GROQ_API_KEY_1, GROQ_API_KEY_2, GROQ_API_KEY_3, ...
+        for i in range(1, 10):
+            key = os.getenv(f"GROQ_API_KEY_{i}")
+            if key and key.strip() and key != "your_groq_api_key_here":
+                self.keys.append(key.strip())
+        # Fallback: if no numbered keys, try the single GROQ_API_KEY
+        if not self.keys:
+            fallback = os.getenv("GROQ_API_KEY")
+            if fallback and fallback.strip() and fallback != "your_groq_api_key_here":
+                self.keys.append(fallback.strip())
+        if not self.keys:
+            print("❌ FATAL: No Groq API keys found! Set GROQ_API_KEY_1, GROQ_API_KEY_2, etc.")
+        else:
+            print(f"✅ Loaded {len(self.keys)} Groq API key(s) for rotation.")
+        self._index = 0
+        self._clients = [Groq(api_key=k) for k in self.keys]
+
+    def get_client(self):
+        """Get the next client in round-robin order."""
+        if not self._clients:
+            raise RuntimeError("No Groq API keys configured.")
+        client = self._clients[self._index % len(self._clients)]
+        key_num = (self._index % len(self._clients)) + 1
+        self._index += 1
+        print(f"🔑 Using Groq key #{key_num} of {len(self._clients)}")
+        return client
+
+    def get_client_after_rate_limit(self, failed_index):
+        """Get a different client after a rate limit error."""
+        if len(self._clients) <= 1:
+            return None  # No other keys to try
+        next_idx = (failed_index + 1) % len(self._clients)
+        print(f"🔄 Rate limited on key #{failed_index + 1}, switching to key #{next_idx + 1}")
+        return self._clients[next_idx]
+
+
+groq_rotator = GroqKeyRotator()
+
+# 3. The BhagvadGPT Production Prompt
 prompt_template = PromptTemplate.from_template("""
 You are the core retrieval engine of BhagvadGPT. 
 
@@ -107,76 +161,296 @@ Context Retrieved from Database:
 User Question: {question}
 """)
 
-# Request Schema
-class ChatRequest(BaseModel):
-    message: str
+def generate_response(prompt):
+    """Generate a response using Groq with automatic key rotation on rate limit."""
+    client = groq_rotator.get_client()
+    current_idx = (groq_rotator._index - 1) % len(groq_rotator._clients)
+    try:
+        completion = client.chat.completions.create(
+            model="llama-3.3-70b-versatile",
+            messages=[
+                {"role": "system", "content": "You are a Bhagavad Gita expert."},
+                {"role": "user", "content": prompt}
+            ],
+            temperature=0.1
+        )
+        return completion.choices[0].message.content
+    except RateLimitError:
+        print(f"⚠️ Rate limit hit on key #{current_idx + 1}, trying next key...")
+        fallback_client = groq_rotator.get_client_after_rate_limit(current_idx)
+        if fallback_client is None:
+            raise  # Re-raise if no other keys available
+        completion = fallback_client.chat.completions.create(
+            model="llama-3.3-70b-versatile",
+            messages=[
+                {"role": "system", "content": "You are a Bhagavad Gita expert."},
+                {"role": "user", "content": prompt}
+            ],
+            temperature=0.1
+        )
+        return completion.choices[0].message.content
 
-from fastapi import Request, HTTPException
+# Request Schema
+class ChatMessage(BaseModel):
+    role: str
+    content: str
+
+
+class ChatRequest(BaseModel):
+    model: str
+    messages: List[ChatMessage]
+    stream: Optional[bool] = False
+
+    class Config:
+        extra = "allow"
+
+def build_response(answer: str, model_name: str):
+    if answer is None:
+        answer = ""
+    if not isinstance(answer, str):
+        answer = str(answer)
+
+    payload = {
+        "id": "chatcmpl-bhagvadgpt",
+        "object": "chat.completion",
+        "created": int(time.time()),
+        "model": model_name,
+        "choices": [
+            {
+                "index": 0,
+                "message": {
+                    "role": "assistant",
+                    "content": answer,
+                },
+                "finish_reason": "stop",
+            }
+        ],
+        "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+        },
+    }
+
+    print("🚀 FINAL API PAYLOAD:", payload)
+    return JSONResponse(content=payload)
+
+def build_stream_response(answer: str, model_name: str):
+    """Build an SSE streaming response compatible with OpenAI's streaming format."""
+    if answer is None:
+        answer = ""
+    if not isinstance(answer, str):
+        answer = str(answer)
+
+    import uuid
+    completion_id = f"chatcmpl-{uuid.uuid4().hex[:12]}"
+    created = int(time.time())
+
+    def generate_stream():
+        # First chunk: send the role
+        first_chunk = {
+            "id": completion_id,
+            "object": "chat.completion.chunk",
+            "created": created,
+            "model": model_name,
+            "choices": [
+                {
+                    "index": 0,
+                    "delta": {"role": "assistant", "content": ""},
+                    "finish_reason": None,
+                }
+            ],
+        }
+        yield f"data: {json.dumps(first_chunk)}\n\n"
+
+        # Send the content in small chunks (word-by-word)
+        words = answer.split(" ")
+        for i, word in enumerate(words):
+            token = word if i == 0 else f" {word}"
+            chunk = {
+                "id": completion_id,
+                "object": "chat.completion.chunk",
+                "created": created,
+                "model": model_name,
+                "choices": [
+                    {
+                        "index": 0,
+                        "delta": {"content": token},
+                        "finish_reason": None,
+                    }
+                ],
+            }
+            yield f"data: {json.dumps(chunk)}\n\n"
+
+        # Final chunk: finish_reason = stop
+        final_chunk = {
+            "id": completion_id,
+            "object": "chat.completion.chunk",
+            "created": created,
+            "model": model_name,
+            "choices": [
+                {
+                    "index": 0,
+                    "delta": {},
+                    "finish_reason": "stop",
+                }
+            ],
+        }
+        yield f"data: {json.dumps(final_chunk)}\n\n"
+        yield "data: [DONE]\n\n"
+
+    return StreamingResponse(generate_stream(), media_type="text/event-stream")
+
 
 @app.post("/v1/chat/completions")
 async def openai_adapter(request: Request):
     try:
-        data = await request.json()
-        user_message = data["messages"][-1]["content"]
-        
-        # Extract username if provided (LibreChat sends this in the 'user' field)
-        username = data.get("user", "") if data.get("user") else "Friend"
+        body = await request.json()
+        print("🔥 RAW REQUEST BODY:", body)
+
+        is_stream = body.get("stream", False)
+        request_model = body.get("model", "bhagvadgpt")
+
+        # Helper: pick streaming vs non-streaming response format
+        def respond(text, model=None):
+            m = model or request_model
+            if is_stream:
+                return build_stream_response(text, m)
+            return build_response(text, m)
+
+        messages = body.get("messages", [])
+        if not messages:
+            return respond("No messages received.")
+
+        user_message = messages[-1].get("content", "")
+        user_query = str(user_message).strip()
+        print("USER QUERY:", user_query)
+
+        answer = ""
+        confidence_score = 0.0
+        grounding_status = "Potential Hallucination"
+        sentence_analysis = []
 
         # 1. Search DB & Format Prompt
-        results = collection.query(query_texts=[user_message], n_results=5)
+        results = collection.query(
+            query_texts=[user_query],
+            n_results=3
+        )
+        print("RAW RESULTS:", results)
+
+        documents = []
+        if results and "documents" in results:
+            if results["documents"] and len(results["documents"]) > 0:
+                documents = results["documents"][0]
+
+        documents = [doc for doc in documents if isinstance(doc, str) and doc.strip()]
+
+        if not documents:
+            print("ERROR: No documents retrieved")
+        else:
+            print("SUCCESS: Retrieved", len(documents), "documents")
+
         context_str = ""
-        if results['documents'] and results['documents'][0]:
-            for i in range(len(results['documents'][0])):
-                doc = results['documents'][0][i]
+        if documents:
+            for i in range(len(documents)):
+                doc = documents[i]
                 meta = results['metadatas'][0][i]
                 context_str += f"\n[{meta['reference']}]\n{meta['shloka']}\nMeaning & Purport: {doc}\n"
-        
-        # 2. Get Answer from Groq with Rate Limit Protection
-        formatted_prompt = prompt_template.format(context=context_str, question=user_message, username=username)
-        
-        try:
-            response = llm.invoke(formatted_prompt)
-            final_content = response.content
-        except RateLimitError:
-            print("⚠️ Groq Rate Limit Hit!")
-            final_content = "Namaste, BhagvadGPT is currently experiencing a high volume of requests. Please take a moment to meditate and try again shortly."
-        except Exception as e:
-            print(f"⚠️ Groq API Error: {str(e)}")
-            final_content = "A small disturbance has occurred in the ether. Please try again in a moment."
 
-        # 3. Stream or JSON Response
-        if data.get("stream"):
-            async def stream_generator():
-                # Chunk 1: Role
-                chunk1 = {
-                    "id": "chatcmpl-bhagvadgpt", "object": "chat.completion.chunk",
-                    "model": data.get("model", "bhagvadgpt"),
-                    "choices": [{"index": 0, "delta": {"role": "assistant"}, "finish_reason": None}]
-                }
-                yield f"data: {json.dumps(chunk1)}\n\n"
-                
-                # Chunk 2: Content (The Answer or the Meditation Message)
-                chunk2 = {
-                    "id": "chatcmpl-bhagvadgpt", "object": "chat.completion.chunk",
-                    "model": data.get("model", "bhagvadgpt"),
-                    "choices": [{"index": 0, "delta": {"content": final_content}, "finish_reason": None}]
-                }
-                yield f"data: {json.dumps(chunk2)}\n\n"
-                
-                yield "data: [DONE]\n\n"
-                
-            return StreamingResponse(stream_generator(), media_type="text/event-stream")
+        if not documents:
+            return respond("No relevant verses found. Try rephrasing your query.")
 
-        # Standard JSON fallback
-        return {
-            "id": "chatcmpl-bhagvadgpt", "object": "chat.completion",
-            "model": data.get("model", "bhagvadgpt"),
-            "choices": [{"index": 0, "message": {"role": "assistant", "content": final_content}, "finish_reason": "stop"}]
-        }
+        # 2. Get Answer from Groq
+        formatted_prompt = prompt_template.format(
+            context=context_str,
+            question=user_query,
+            username="Friend"
+        )
+        print("STEP: Generating answer")
+
+        if documents:
+            try:
+                print("CALLING GROQ MODEL")
+                answer = generate_response(formatted_prompt)
+                print("GROQ SUCCESS")
+
+                if not answer or "disturbance" in answer.lower():
+                    return respond("Error generating response. Please try again.")
+
+                # 3. Run verification using new dict-returning API
+                print("STEP: Running verification")
+                try:
+                    verification = compute_grounding_score(answer, documents)
+                    confidence_score = round(verification["confidence_score"], 2)
+                    grounding_status = verification["grounding_status"]
+                    sentence_analysis = verification["sentence_analysis"]
+                    print("VERIFICATION RESULT:", grounding_status, confidence_score)
+
+                    # --- Detailed terminal logging for developers ---
+                    print("\n" + "=" * 60)
+                    print("📊 GROUNDEDNESS VERIFICATION REPORT")
+                    print("=" * 60)
+                    print(f"  Status : {grounding_status}")
+                    print(f"  Score  : {confidence_score}")
+                    print("-" * 60)
+                    if sentence_analysis:
+                        for i, chunk_info in enumerate(sentence_analysis, 1):
+                            label = chunk_info.get("label", "N/A")
+                            score = chunk_info.get("score", 0)
+                            ctype = chunk_info.get("type", "unknown")
+                            text_preview = chunk_info.get("chunk", "")[:80]
+                            icon = "✅" if label == "Grounded" else ("⚠️" if label == "Weakly Grounded" else "❌")
+                            print(f"  {icon} Chunk {i} [{ctype}] → {label} ({score})")
+                            print(f"     \"{text_preview}...\"")
+                    else:
+                        print("  (No scoreable chunks found)")
+                    print("=" * 60 + "\n")
+
+                except Exception as e:
+                    print("VERIFICATION ERROR:", str(e))
+                    confidence_score = 0.0
+                    grounding_status = "Unknown"
+                    sentence_analysis = []
+
+            except RateLimitError:
+                print("⚠️ Groq Rate Limit Hit!")
+                return respond(
+                    "Namaste, BhagvadGPT is currently experiencing a high volume of requests. Please take a moment to meditate and try again shortly."
+                )
+            except Exception as e:
+                print("GROQ ERROR:", str(e))
+                return respond("Model error. Try again.")
+        else:
+            return respond("Model error. Try again.")
+
+        # --- Append brief groundedness summary to the response for the user ---
+        status_icon = "✅" if grounding_status == "Grounded" else ("⚠️" if grounding_status in ("Partially Grounded", "Weakly Grounded") else ("❓" if grounding_status == "Unknown" else "❌"))
+        answer += f"\n\n---\n📊 **Groundedness:** {status_icon} {grounding_status} | Confidence: {confidence_score}"
+
+        print("FINAL ANSWER:", answer)
+        return respond(answer)
 
     except Exception as e:
-        print("🚨 CRITICAL BACKEND ERROR:", str(e))
-        # Even on a total crash, we try to send a JSON error instead of just dying
-        return {
-            "choices": [{"message": {"role": "assistant", "content": "The connection to the Gita is weak. Please restart the backend."}}]
-        }
+        print("❌ ERROR:", str(e))
+        if body and body.get("stream", False):
+            return build_stream_response(f"Internal error: {str(e)}", "bhagvadgpt")
+        return build_response(f"Internal error: {str(e)}", "bhagvadgpt")
+
+
+@app.get("/v1/models")
+def list_models():
+    return {
+        "object": "list",
+        "data": [
+            {
+                "id": "bhagvadgpt",
+                "object": "model",
+                "owned_by": "local"
+            }
+        ]
+    }
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)

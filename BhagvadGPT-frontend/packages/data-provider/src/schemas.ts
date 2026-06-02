@@ -596,6 +596,15 @@ export const tExampleSchema = z.object({
 
 export type TExample = z.infer<typeof tExampleSchema>;
 
+export const tMessageMetadataSchema = z
+  .object({
+    confidence_score: z.number().optional(),
+    grounding_status: z.string().optional(),
+  })
+  .passthrough();
+
+export type TMessageMetadata = z.infer<typeof tMessageMetadataSchema>;
+
 export const tMessageSchema = z.object({
   messageId: z.string(),
   endpoint: z.string().optional(),
@@ -632,7 +641,7 @@ export const tMessageSchema = z.object({
   iconURL: z.string().nullable().optional(),
   feedback: feedbackSchema.optional(),
   /** metadata */
-  metadata: z.record(z.unknown()).optional(),
+  metadata: tMessageMetadataSchema.optional(),
 });
 
 export type MemoryArtifact = {

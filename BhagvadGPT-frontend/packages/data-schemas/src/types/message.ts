@@ -1,6 +1,12 @@
 import type { Document } from 'mongoose';
 import type { TFeedbackRating, TFeedbackTag } from 'librechat-data-provider';
 
+interface IMessageMetadata {
+  confidence_score?: number;
+  grounding_status?: string;
+  [key: string]: unknown;
+}
+
 // @ts-ignore
 export interface IMessage extends Document {
   messageId: string;
@@ -38,7 +44,7 @@ export interface IMessage extends Document {
   thread_id?: string;
   iconURL?: string;
   addedConvo?: boolean;
-  metadata?: Record<string, unknown>;
+  metadata?: IMessageMetadata;
   attachments?: unknown[];
   expiredAt?: Date;
   createdAt?: Date;

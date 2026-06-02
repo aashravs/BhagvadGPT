@@ -9,37 +9,57 @@ services:
     depends_on:
       - mongodb
       - rag_api
+      - bhagvadgpt-backend
     image: registry.librechat.ai/danny-avila/librechat-dev:latest
     restart: always
-    user: "${UID}:${GID}"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
       - HOST=0.0.0.0
-      - MONGO_URI=mongodb://mongodb:27017/LibreChat
+      - MONGO_URI=mongodb://${MONGO_USER:-admin}:${MONGO_PASSWORD:-Bh4gavadGPT_Adm1n_2026xK9}@mongodb:27017/LibreChat?authSource=admin
       - MEILI_HOST=http://meilisearch:7700
       - RAG_PORT=${RAG_PORT:-8000}
       - RAG_API_URL=http://rag_api:${RAG_PORT:-8000}
+    env_file:
+      - .env
     volumes:
       - type: bind
         source: ./.env
         target: /app/.env
       - ./images:/app/client/public/images
       - ./uploads:/app/uploads
-      - ./logs:/app/logs
+  bhagvadgpt-backend:
+    container_name: bhagvadgpt-backend
+    build:
+      context: ../bhagvadgpt-backend
+      dockerfile: Dockerfile
+    restart: always
+    environment:
+      - GROQ_API_KEY_1=${GROQ_API_KEY_1}
+      - GROQ_API_KEY_2=${GROQ_API_KEY_2}
+      - GROQ_API_KEY_3=${GROQ_API_KEY_3}
+    env_file:
+      - ../bhagvadgpt-backend/.env
+    ports:
+      - "8000:8000"
   mongodb:
     container_name: chat-mongodb
     image: mongo:8.0.17
     restart: always
-    user: "${UID}:${GID}"
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=${MONGO_INITDB_ROOT_USERNAME:-admin}
+      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_INITDB_ROOT_PASSWORD:-changeme_admin_password}
+      - MONGO_INITDB_DATABASE=LibreChat
+      - MONGO_USER=${MONGO_USER:-librechat}
+      - MONGO_PASSWORD=${MONGO_PASSWORD:-changeme_librechat_password}
     volumes:
       - ./data-node:/data/db
-    command: mongod --noauth
+      - ./mongo-init.js:/docker-entrypoint-initdb.d/mongo-init.js:ro
+    command: mongod --auth
   meilisearch:
     container_name: chat-meilisearch
     image: getmeili/meilisearch:v1.35.1
     restart: always
-    user: "${UID}:${GID}"
     environment:
       - MEILI_HOST=http://meilisearch:7700
       - MEILI_NO_ANALYTICS=true

@@ -596,6 +596,8 @@ export type ConvoGenerator = (params: NewConversationParams) => void | t.TConver
 export type TBaseResData = {
   final?: boolean;
   initial?: boolean;
+  confidence_score?: number;
+  grounding_status?: string;
   previousMessages?: t.TMessage[];
   conversation: t.TConversation;
   conversationId?: string;

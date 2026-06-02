@@ -1,0 +1,658 @@
+/*
+ * ============================================================
+ *  BhagvadGPT — "Gita Darshan Saffron" Theme
+ *  Vibrant saffron Hindu-inspired design for BOTH modes
+ * ============================================================
+ */
+
+/* ── Google Fonts ── */
+@import url('https://fonts.googleapis.com/css2?family=Kurale&family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap');
+
+/* ============================================================
+   LIGHT MODE — Vibrant Saffron
+   ============================================================ */
+html {
+  --brand-purple: #CC7A00 !important;
+  --presentation: #FF9933 !important;
+  --text-primary: #3E2723 !important;
+  --text-secondary: #5D4037 !important;
+  --text-secondary-alt: #6D4C41 !important;
+  --text-tertiary: #795548 !important;
+  --text-warning: #E65100 !important;
+  --text-destructive: #C62828 !important;
+  --ring-primary: #8D6E63 !important;
+  --header-primary: #E67E22 !important;
+  --header-hover: #D4701E !important;
+  --header-button-hover: #D4701E !important;
+  --surface-active: #F0881A !important;
+  --surface-active-alt: #E8800F !important;
+  --surface-hover: #E8800F !important;
+  --surface-hover-alt: #D4701E !important;
+  --surface-primary: #FF9933 !important;
+  --surface-primary-alt: #F08C1F !important;
+  --surface-primary-contrast: #E67E22 !important;
+  --surface-secondary: #F08C1F !important;
+  --surface-secondary-alt: #E67E22 !important;
+  --surface-tertiary: #E67E22 !important;
+  --surface-tertiary-alt: #F5A623 !important;
+  --surface-dialog: #FDF2E9 !important;
+  --surface-submit: #800000 !important;
+  --surface-submit-hover: #5C0000 !important;
+  --surface-destructive: #C62828 !important;
+  --surface-destructive-hover: #B71C1C !important;
+  --surface-chat: #FFF4E6 !important;
+  --border-light: #E8A050 !important;
+  --border-medium-alt: #D4883A !important;
+  --border-medium: #D4883A !important;
+  --border-heavy: #B8722E !important;
+  --border-xheavy: #8D5520 !important;
+  --border-destructive: #C62828 !important;
+
+  --background: 33 100% 60% !important;
+  --foreground: 16 30% 18% !important;
+  --card: 33 100% 95% !important;
+  --card-foreground: 16 30% 18% !important;
+  --primary: 0 100% 25% !important;
+  --primary-foreground: 40 100% 97% !important;
+  --secondary: 30 80% 52% !important;
+  --secondary-foreground: 16 30% 14% !important;
+  --muted: 33 60% 80% !important;
+  --muted-foreground: 16 15% 38% !important;
+  --accent: 0 100% 25% !important;
+  --accent-foreground: 40 100% 97% !important;
+  --destructive: 0 70% 45% !important;
+  --destructive-foreground: 0 0% 98% !important;
+  --border: 30 55% 68% !important;
+  --input: 33 80% 92% !important;
+  --ring: 0 100% 25% !important;
+}
+
+/* ============================================================
+   DARK MODE — VIBRANT Saffron (NOT dark/dull!)
+   The "dark" class triggers in LibreChat's dark mode.
+   We override it to stay saffron and vibrant.
+   ============================================================ */
+.dark {
+  --brand-purple: #FF9933 !important;
+  --presentation: #FF9933 !important;
+
+  /* Text — Dark umber for readability on bright saffron */
+  --text-primary: #3E2723 !important;
+  --text-secondary: #5D4037 !important;
+  --text-secondary-alt: #6D4C41 !important;
+  --text-tertiary: #795548 !important;
+  --text-warning: #E65100 !important;
+  --text-destructive: #C62828 !important;
+
+  /* Header & Sidebar — Deep rich saffron */
+  --header-primary: #CC6600 !important;
+  --header-hover: #B35900 !important;
+  --header-button-hover: #B35900 !important;
+
+  /* Surfaces — All saffron tones! */
+  --surface-active: #E88A1A !important;
+  --surface-active-alt: #D97D0D !important;
+  --surface-hover: #D97D0D !important;
+  --surface-hover-alt: #CC7000 !important;
+  --surface-primary: #FF9933 !important;
+  --surface-primary-alt: #F08C1F !important;
+  --surface-primary-contrast: #E67E22 !important;
+  --surface-secondary: #E88A1A !important;
+  --surface-secondary-alt: #E67E22 !important;
+  --surface-tertiary: #D97D0D !important;
+  --surface-tertiary-alt: #E67E22 !important;
+  --surface-dialog: #FDF2E9 !important;
+  --surface-submit: #800000 !important;
+  --surface-submit-hover: #5C0000 !important;
+  --surface-destructive: #C62828 !important;
+  --surface-destructive-hover: #B71C1C !important;
+  --surface-chat: #FFF4E6 !important;
+
+  /* Borders — Warm saffron */
+  --border-light: #D4883A !important;
+  --border-medium-alt: #CC7A2E !important;
+  --border-medium: #CC7A2E !important;
+  --border-heavy: #B36820 !important;
+  --border-xheavy: #995518 !important;
+  --border-destructive: #C62828 !important;
+
+  /* Shadcn tokens — Saffron, not gray! */
+  --background: 33 100% 60% !important;
+  --foreground: 16 30% 18% !important;
+  --card: 33 100% 95% !important;
+  --card-foreground: 16 30% 18% !important;
+  --primary: 0 100% 25% !important;
+  --primary-foreground: 40 100% 97% !important;
+  --secondary: 30 80% 50% !important;
+  --secondary-foreground: 16 30% 14% !important;
+  --muted: 33 60% 78% !important;
+  --muted-foreground: 16 15% 38% !important;
+  --accent: 0 100% 25% !important;
+  --accent-foreground: 40 100% 97% !important;
+  --destructive: 0 70% 45% !important;
+  --destructive-foreground: 0 0% 98% !important;
+  --border: 30 55% 65% !important;
+  --input: 33 80% 92% !important;
+  --ring: 0 100% 25% !important;
+}
+
+/* ============================================================
+   TYPOGRAPHY
+   ============================================================ */
+body, html {
+  font-family: 'Lora', 'Georgia', serif !important;
+}
+
+h1, h2, h3, h4, h5, h6,
+[class*="title"],
+[class*="heading"] {
+  font-family: 'Kurale', 'Georgia', serif !important;
+}
+
+[class*="markdown"],
+[class*="message"],
+[class*="prose"],
+[class*="chat"] p,
+[class*="chat"] li {
+  font-family: 'Lora', 'Georgia', serif !important;
+  font-weight: 400;
+  line-height: 1.7;
+}
+
+/* ============================================================
+   BODY BACKGROUND — Vibrant Saffron with parchment texture
+   ============================================================ */
+body {
+  background-color: #FF9933 !important;
+  background-image:
+    repeating-conic-gradient(
+      rgba(62, 39, 35, 0.015) 0% 25%,
+      transparent 0% 50%
+    ),
+    repeating-linear-gradient(
+      45deg,
+      transparent,
+      transparent 20px,
+      rgba(62, 39, 35, 0.012) 20px,
+      rgba(62, 39, 35, 0.012) 21px
+    ),
+    radial-gradient(
+      ellipse at 50% 30%,
+      rgba(255, 244, 230, 0.3) 0%,
+      transparent 70%
+    ) !important;
+  background-size: 10px 10px, auto, auto !important;
+}
+
+/* ============================================================
+   SIDEBAR — Rich deep saffron-ochre
+   ============================================================ */
+nav,
+[class*="sidebar"],
+[data-testid="nav"] {
+  background-color: #CC6600 !important;
+  border-right: 1px solid rgba(62, 39, 35, 0.15) !important;
+}
+
+/* Sidebar text — cream white for contrast on deep saffron */
+nav *,
+[class*="sidebar"] * {
+  color: #FFF4E6 !important;
+}
+
+/* Active sidebar item */
+nav [class*="active"],
+[class*="sidebar"] [class*="active"] {
+  background-color: rgba(255, 244, 230, 0.2) !important;
+}
+
+/* Sidebar hover */
+nav a:hover,
+[class*="sidebar"] a:hover,
+nav button:hover,
+[class*="sidebar"] button:hover {
+  background-color: rgba(255, 244, 230, 0.15) !important;
+}
+
+/* ============================================================
+   HEADER BAR — Deep ochre with depth
+   ============================================================ */
+header,
+[class*="header"] {
+  background-color: #CC6600 !important;
+  border-bottom: 1px solid rgba(62, 39, 35, 0.12) !important;
+  box-shadow: 0 2px 12px rgba(62, 39, 35, 0.15) !important;
+}
+
+header *,
+[class*="header"] * {
+  color: #FFF4E6 !important;
+}
+
+/* ============================================================
+   MAIN CHAT AREA — Warm cream parchment
+   ============================================================ */
+[class*="conversation"],
+main [role="presentation"],
+[class*="chat-view"],
+[class*="messages"],
+main > div {
+  background-color: #FFF4E6 !important;
+}
+
+/* ============================================================
+   ALL TEXT IN CHAT — Nuclear override for EVERY element
+   Forces dark text (#3E2723) on all content in the main area
+   so nothing appears white/invisible on the cream background.
+   ============================================================ */
+
+/* Catch-all: every element inside main that isn't nav/header/sidebar */
+main *:not(nav *):not(header *):not([class*="sidebar"] *):not(svg):not(path):not(button svg *) {
+  color: #3E2723 !important;
+}
+
+/* Headings inside messages — maroon for emphasis */
+main h1, main h2, main h3, main h4, main h5, main h6,
+[class*="message"] h1,
+[class*="message"] h2,
+[class*="message"] h3,
+[class*="message"] h4,
+[class*="message"] h5,
+[class*="message"] h6,
+[class*="markdown"] h1,
+[class*="markdown"] h2,
+[class*="markdown"] h3,
+[class*="markdown"] h4,
+[class*="markdown"] h5,
+[class*="markdown"] h6 {
+  color: #800000 !important;
+  font-family: 'Kurale', 'Georgia', serif !important;
+}
+
+/* Bold / Strong text */
+main strong, main b,
+[class*="message"] strong,
+[class*="message"] b,
+[class*="markdown"] strong,
+[class*="markdown"] b {
+  color: #3E2723 !important;
+  font-weight: 700 !important;
+}
+
+/* Italic / Emphasis */
+main em, main i,
+[class*="message"] em,
+[class*="message"] i,
+[class*="markdown"] em,
+[class*="markdown"] i {
+  color: #5D4037 !important;
+}
+
+/* Paragraphs, list items, spans */
+main p, main li, main span, main div,
+[class*="message"] p,
+[class*="message"] li,
+[class*="message"] span,
+[class*="message"] div,
+[class*="markdown"] p,
+[class*="markdown"] li,
+[class*="markdown"] span {
+  color: #3E2723 !important;
+}
+
+/* Blockquotes — styled distinctly */
+main blockquote,
+[class*="message"] blockquote,
+[class*="markdown"] blockquote {
+  color: #5D4037 !important;
+  border-left: 3px solid #CC7A00 !important;
+  padding-left: 12px !important;
+  background-color: rgba(255, 153, 51, 0.06) !important;
+}
+
+/* Horizontal rules */
+main hr,
+[class*="message"] hr,
+[class*="markdown"] hr {
+  border-color: #D4883A !important;
+  opacity: 0.5;
+}
+
+/* Labels, small text, captions */
+main label, main small, main caption,
+[class*="message"] label,
+[class*="message"] small {
+  color: #5D4037 !important;
+}
+
+/* Ensure the Groundedness indicator text is visible */
+[class*="ground"],
+[class*="confidence"],
+[class*="verification"] {
+  color: #3E2723 !important;
+}
+
+/* ============================================================
+   INPUT AREA — Cream with warm saffron border
+   ============================================================ */
+textarea,
+[class*="text-input"],
+[role="textbox"],
+[contenteditable="true"] {
+  background-color: #FDF2E9 !important;
+  border: 1.5px solid #D4883A !important;
+  color: #3E2723 !important;
+  border-radius: 8px !important;
+  font-family: 'Lora', 'Georgia', serif !important;
+}
+
+textarea:focus,
+[class*="text-input"]:focus,
+[role="textbox"]:focus {
+  border-color: #800000 !important;
+  box-shadow: 0 0 0 3px rgba(128, 0, 0, 0.12) !important;
+  outline: none !important;
+}
+
+textarea::placeholder {
+  color: #8D6E63 !important;
+  font-style: italic;
+}
+
+/* Input container / composer area */
+[class*="composer"],
+form[class*="chat"],
+[class*="input-area"] {
+  background-color: #FFF4E6 !important;
+  border-top: 1px solid rgba(212, 136, 58, 0.3) !important;
+}
+
+/* ============================================================
+   SUBMIT BUTTON — Maroon accent
+   ============================================================ */
+[class*="submit"],
+button[type="submit"],
+[data-testid*="send"] {
+  background-color: #800000 !important;
+  color: #FFF4E6 !important;
+  border: none !important;
+  transition: all 0.2s ease !important;
+}
+
+[class*="submit"]:hover,
+button[type="submit"]:hover,
+[data-testid*="send"]:hover {
+  background-color: #660000 !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 4px 12px rgba(128, 0, 0, 0.3) !important;
+}
+
+/* ============================================================
+   MESSAGE BUBBLES — Subtle card styling
+   ============================================================ */
+[data-testid*="user-message"],
+[class*="user"] [class*="message-content"] {
+  background-color: rgba(255, 153, 51, 0.1) !important;
+  border: 1px solid rgba(212, 136, 58, 0.2) !important;
+  border-radius: 8px !important;
+}
+
+[data-testid*="assistant-message"],
+[class*="assistant"] [class*="message-content"] {
+  background-color: rgba(253, 242, 233, 0.7) !important;
+  border: 1px solid rgba(212, 136, 58, 0.12) !important;
+  border-radius: 8px !important;
+}
+
+/* ============================================================
+   SCROLLBARS — Warm saffron themed
+   ============================================================ */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(255, 244, 230, 0.5);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(204, 108, 0, 0.4);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(204, 108, 0, 0.6);
+}
+
+/* ============================================================
+   LINKS — Maroon accents
+   ============================================================ */
+a:not(nav a):not(header a) {
+  color: #800000 !important;
+}
+
+a:not(nav a):not(header a):hover {
+  color: #5C0000 !important;
+}
+
+/* ============================================================
+   DIALOGS & MODALS — Cream parchment
+   ============================================================ */
+[role="dialog"],
+[class*="modal"],
+[class*="popover"] {
+  background-color: #FDF2E9 !important;
+  border: 1px solid #D4883A !important;
+  box-shadow: 0 8px 32px rgba(62, 39, 35, 0.2) !important;
+  border-radius: 8px !important;
+  color: #3E2723 !important;
+}
+
+[role="dialog"] *,
+[class*="modal"] *,
+[class*="popover"] * {
+  color: #3E2723 !important;
+}
+
+/* ============================================================
+   DROPDOWN MENUS
+   ============================================================ */
+[role="menu"],
+[role="listbox"],
+[class*="dropdown"] {
+  background-color: #FDF2E9 !important;
+  border: 1px solid #D4883A !important;
+  box-shadow: 0 4px 16px rgba(62, 39, 35, 0.15) !important;
+}
+
+[role="menu"] *,
+[role="listbox"] *,
+[class*="dropdown"] * {
+  color: #3E2723 !important;
+}
+
+[role="menuitem"]:hover,
+[role="option"]:hover {
+  background-color: rgba(255, 153, 51, 0.15) !important;
+}
+
+/* ============================================================
+   CODE BLOCKS — Warm tinted
+   ============================================================ */
+pre,
+code {
+  background-color: rgba(62, 39, 35, 0.06) !important;
+  border: 1px solid rgba(212, 136, 58, 0.2) !important;
+  border-radius: 6px !important;
+  color: #3E2723 !important;
+}
+
+pre code {
+  border: none !important;
+}
+
+/* ============================================================
+   SELECTION — Saffron highlight
+   ============================================================ */
+::selection {
+  background-color: rgba(255, 153, 51, 0.35) !important;
+  color: #3E2723 !important;
+}
+
+/* ============================================================
+   TOOLTIP
+   ============================================================ */
+[role="tooltip"] {
+  background-color: #3E2723 !important;
+  color: #FDF2E9 !important;
+  border-radius: 6px !important;
+}
+
+/* ============================================================
+   FOOTER
+   ============================================================ */
+footer,
+[class*="footer"] {
+  color: #8D6E63 !important;
+  font-size: 0.8rem !important;
+}
+
+/* ============================================================
+   SVG ICONS — Ensure visibility
+   ============================================================ */
+nav svg,
+[class*="sidebar"] svg,
+header svg {
+  color: #FFF4E6 !important;
+  stroke: #FFF4E6 !important;
+}
+
+/* Main area icons */
+main svg:not(nav svg):not(header svg) {
+  color: #5D4037 !important;
+}
+
+/* ============================================================
+   SMOOTH TRANSITIONS
+   ============================================================ */
+button,
+a,
+[role="menuitem"],
+[role="option"] {
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease !important;
+}
+
+/* ============================================================
+   OVERRIDE dark mode backgrounds that LibreChat forces
+   Catch-all to prevent any dark/gray backgrounds leaking through
+   ============================================================ */
+.dark main,
+.dark [class*="main"],
+.dark [class*="content"]:not(nav *):not(header *):not([class*="sidebar"] *) {
+  background-color: #FFF4E6 !important;
+  color: #3E2723 !important;
+}
+
+.dark nav,
+.dark [class*="sidebar"],
+.dark [data-testid="nav"] {
+  background-color: #CC6600 !important;
+}
+
+.dark header,
+.dark [class*="header"] {
+  background-color: #CC6600 !important;
+}
+
+.dark body {
+  background-color: #FF9933 !important;
+}
+
+/* Ensure the page wrapper is saffron */
+.dark #root,
+.dark [id="root"],
+.dark [class*="app"],
+.dark [class*="layout"] {
+  background-color: #FF9933 !important;
+}
+
+/* ============================================================
+   DARK MODE — Force dark text on ALL chat content
+   These .dark-prefixed rules have highest specificity to
+   override LibreChat's bundled white-text dark mode styles.
+   ============================================================ */
+
+/* Nuclear: ALL elements in main get dark text */
+.dark main *:not(svg):not(path):not(button svg *) {
+  color: #3E2723 !important;
+}
+
+/* But keep nav/header/sidebar text cream */
+.dark nav *,
+.dark [class*="sidebar"] *,
+.dark header *,
+.dark [class*="header"] * {
+  color: #FFF4E6 !important;
+}
+
+/* Dark mode headings — maroon */
+.dark main h1, .dark main h2, .dark main h3,
+.dark main h4, .dark main h5, .dark main h6,
+.dark [class*="message"] h1, .dark [class*="message"] h2,
+.dark [class*="message"] h3, .dark [class*="message"] h4,
+.dark [class*="message"] h5, .dark [class*="message"] h6,
+.dark [class*="markdown"] h1, .dark [class*="markdown"] h2,
+.dark [class*="markdown"] h3, .dark [class*="markdown"] h4,
+.dark [class*="markdown"] h5, .dark [class*="markdown"] h6 {
+  color: #800000 !important;
+}
+
+/* Dark mode bold text */
+.dark main strong, .dark main b,
+.dark [class*="message"] strong, .dark [class*="message"] b,
+.dark [class*="markdown"] strong, .dark [class*="markdown"] b {
+  color: #3E2723 !important;
+  font-weight: 700 !important;
+}
+
+/* Dark mode paragraphs and content */
+.dark main p, .dark main li, .dark main span, .dark main div:not(nav div):not(header div),
+.dark [class*="message"] p, .dark [class*="message"] li,
+.dark [class*="message"] span, .dark [class*="message"] div,
+.dark [class*="markdown"] p, .dark [class*="markdown"] li,
+.dark [class*="markdown"] span {
+  color: #3E2723 !important;
+}
+
+/* Dark mode blockquotes */
+.dark main blockquote,
+.dark [class*="message"] blockquote {
+  color: #5D4037 !important;
+  border-left-color: #CC7A00 !important;
+}
+
+/* Dark mode input text */
+.dark textarea,
+.dark [role="textbox"],
+.dark [contenteditable="true"] {
+  color: #3E2723 !important;
+  background-color: #FDF2E9 !important;
+}
+
+.dark textarea::placeholder {
+  color: #8D6E63 !important;
+}
+
+/* Dark mode icons in main area */
+.dark main svg:not(nav svg):not(header svg) {
+  color: #5D4037 !important;
+}
+
+/* Dark mode nav/header icons stay cream */
+.dark nav svg, .dark header svg,
+.dark [class*="sidebar"] svg {
+  color: #FFF4E6 !important;
+  stroke: #FFF4E6 !important;
+}
+

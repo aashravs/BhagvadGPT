@@ -77,6 +77,10 @@ export default function Message(props: TMessageProps) {
 
   const { hasParallelContent } = useContentMetadata(message);
 
+  const confidence = message?.metadata?.confidence_score;
+  const status = message?.metadata?.grounding_status;
+  const showGroundingSummary = !isCreatedByUser && (confidence != null || !!status);
+
   if (!message) {
     return null;
   }
@@ -146,6 +150,18 @@ export default function Message(props: TMessageProps) {
                     content={message.content as Array<TMessageContentParts | undefined>}
                   />
                 </div>
+                {showGroundingSummary && (
+                  <div style={{ marginTop: '6px', fontSize: '0.85rem', opacity: 0.8 }}>
+                    {typeof confidence === 'number' && (
+                      <div>Confidence: {confidence.toFixed(2)}</div>
+                    )}
+                    {status && (
+                      <div>
+                        <strong>Status: {status}</strong>
+                      </div>
+                    )}
+                  </div>
+                )}
                 {isLast && isSubmitting ? (
                   <div className="mt-1 h-[31px] bg-transparent" />
                 ) : (

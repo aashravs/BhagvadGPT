@@ -1,0 +1,30 @@
+# Virtual environment (we install fresh in the container)
+venv/
+env/
+.venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Environment variables (injected via docker-compose, not baked in)
+.env
+.env.*
+!.env.example
+
+# ChromaDB local data (rebuilt during docker build)
+gita_knowledge_base/
+
+# IDE and OS files
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Git
+.git/
+.gitignore
