@@ -119,6 +119,20 @@ export default function Landing({ centerFormOnLanding }: { centerFormOnLanding: 
       className={`flex h-full transform-gpu flex-col items-center justify-center pb-16 transition-all duration-200 ${centerFormOnLanding ? 'max-h-full sm:max-h-0' : 'max-h-full'} ${getDynamicMargin}`}
     >
       <div ref={contentRef} className="flex flex-col items-center gap-0 p-2">
+        {/* Ornamental top decoration */}
+        <div
+          style={{
+            textAlign: 'center',
+            fontSize: '1rem',
+            color: 'rgba(201, 150, 12, 0.3)',
+            letterSpacing: '12px',
+            marginBottom: '12px',
+            fontFamily: "'Tiro Devanagari Hindi', serif",
+          }}
+        >
+          ✦ ❈ ✦
+        </div>
+
         <div
           className={`flex ${textHasMultipleLines ? 'flex-col' : 'flex-col md:flex-row'} items-center justify-center gap-2`}
         >
@@ -175,11 +189,43 @@ export default function Landing({ centerFormOnLanding }: { centerFormOnLanding: 
             />
           )}
         </div>
+
+        {/* Ornamental divider after greeting */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '10px',
+            margin: '12px 0 8px',
+            width: '200px',
+          }}
+        >
+          <div style={{ flex: 1, height: '1px', background: 'linear-gradient(to right, transparent, rgba(201, 150, 12, 0.3))' }} />
+          <span style={{ color: 'rgba(201, 150, 12, 0.4)', fontSize: '0.6rem', fontFamily: "'Tiro Devanagari Hindi', serif" }}>☸</span>
+          <div style={{ flex: 1, height: '1px', background: 'linear-gradient(to left, transparent, rgba(201, 150, 12, 0.3))' }} />
+        </div>
+
         {description && (
           <div className="animate-fadeIn mt-4 max-w-md text-center text-sm font-normal text-text-primary">
             {description}
           </div>
         )}
+
+        {/* Sacred verse at the bottom */}
+        <div
+          style={{
+            marginTop: '20px',
+            textAlign: 'center',
+            color: 'rgba(139, 94, 26, 0.3)',
+            fontFamily: "'Tiro Devanagari Hindi', serif",
+            fontSize: '0.75rem',
+            fontStyle: 'italic',
+            letterSpacing: '0.5px',
+          }}
+        >
+          कर्मण्येवाधिकारस्ते मा फलेषु कदाचन
+        </div>
       </div>
     </div>
   );
